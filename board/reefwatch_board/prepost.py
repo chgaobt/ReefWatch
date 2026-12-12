@@ -19,10 +19,21 @@ server pads to its multiple (`TorchBackend._logits`: reflect, or replicate if a 
 reach the image size). The normalisation is a per-channel uint8 -> int8 lookup table, and the
 padding is done after it in int8 (an elementwise map commutes with padding), so the ARM does
 three table lookups and two slice copies per frame.
+
+With OpenCV importable (the KV260 image has 4.5.4), `Int8Input.fill` does the same thing with
+`cv2.LUT` + `cv2.copyMakeBorder` written straight into the DPU buffer: byte-identical to the
+numpy path (tests/test_board.py checks both; on the board on 9 sizes incl. the replicate cases),
+7.4 ms instead of 20.1 ms for a 640x360 frame on the A53 (2026-12-07). Without OpenCV the numpy
+path runs.
 """
 from __future__ import annotations
 
 import numpy as np
+
+try:                                            # optional: the faster input fill
+    import cv2
+except Exception:                               # noqa: BLE001 - absent or broken: numpy path
+    cv2 = None
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)          # = reefwatch_runtime.model.IMAGENET_MEAN
 IMAGENET_STD = (0.229, 0.224, 0.225)
@@ -109,13 +120,17 @@ class Int8Input:
     fit, keeping the aspect ratio; `logits_to_ids` scales the ids back up to the frame size.
     """
 
-    def __init__(self, in_h, in_w, fix_point, buffer=None):
+    def __init__(self, in_h, in_w, fix_point, buffer=None, use_cv2=None):
         self.in_h, self.in_w = int(in_h), int(in_w)
         self.fix_point = int(fix_point)
         self.lut = quant_lut(self.fix_point)
         self.buf = buffer if buffer is not None else np.empty((1, self.in_h, self.in_w, 3), np.int8)
         assert self.buf.shape == (1, self.in_h, self.in_w, 3) and self.buf.dtype == np.int8, \
             (self.buf.shape, self.buf.dtype)
+        want = (cv2 is not None) if use_cv2 is None else bool(use_cv2)
+        self.use_cv2 = want and cv2 is not None and self.buf.flags.c_contiguous
+        # cv2.LUT with a 3-channel table looks each channel up in its own column
+        self._lut3 = np.ascontiguousarray(self.lut.view(np.uint8).T.reshape(256, 1, 3))
 
     def fill(self, rgb):
         """-> (h, w) of the image region inside the buffer (== frame size unless shrunk)."""
@@ -125,10 +140,24 @@ class Int8Input:
             s = min(self.in_h / h, self.in_w / w)
             h, w = max(1, int(h * s)), max(1, int(w * s))
             rgb = nearest_resize(rgb, h, w)
+        if self.use_cv2:
+            return self._fill_cv2(rgb, h, w)
         dst = self.buf[0]
         for c in range(3):
             dst[:h, :w, c] = self.lut[c][rgb[:, :, c]]
         pad_bottom_right(dst, h, w)
+        return h, w
+
+    def _fill_cv2(self, rgb, h, w):
+        """The same bytes as the numpy path: LUT, then pad bottom/right with pad_bottom_right's
+        rule (reflect without the edge pixel = BORDER_REFLECT_101, or replicate)."""
+        dst = self.buf[0].view(np.uint8)
+        ph, pw = self.in_h - h, self.in_w - w
+        mode = cv2.BORDER_REFLECT_101 if (ph < h and pw < w) else cv2.BORDER_REPLICATE
+        out = cv2.copyMakeBorder(cv2.LUT(np.ascontiguousarray(rgb), self._lut3), 0, ph, 0, pw,
+                                 mode, dst=dst)
+        if out.__array_interface__["data"][0] != dst.__array_interface__["data"][0]:
+            dst[...] = out                      # an OpenCV build that did not write in place
         return h, w
 
     def as_float_nchw(self):

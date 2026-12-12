@@ -1,6 +1,7 @@
 """The board's worker threads: inference pipeline, health-map folds, and saving.
 
     receiver --(newest-frame slot)--> Pipeline --(newest-item slot, <= map_hz)--> MapWorker
+                                   (vart: 3 threads, prep / DPU / post overlapped; StagedRunner)
                                          |                                           |
                                     class fractions,                     MAP_METRICS dict, minimap PNG
                                     infer timings                        (read by the status thread)
@@ -10,6 +11,7 @@ Every hand-off is newest-wins, so no stage ever waits on a slower one.
 """
 from __future__ import annotations
 
+import queue
 import threading
 import time
 import traceback
@@ -82,12 +84,113 @@ class MapItem:
         self.frame_id, self.reset_gen = frame_id, reset_gen
 
 
+class StagedRunner:
+    """Pipelined inference: prep (CPU) -> DPU -> post (CPU), one thread per stage, so while the
+    DPU runs frame N the CPU prepares frame N+1 and post-processes frame N-1.
+
+    Each frame in flight owns one of the backend's `n_slots` buffer slots (input + output). The
+    prep thread takes a free slot BEFORE it takes a frame, so frames are only pulled from the
+    source when a slot is free: with a newest-wins source, the frame that runs is still the
+    newest one. Stages hand over through FIFO queues, so frames (and errors) reach `deliver` /
+    `failed` in the order they were taken, always on the post thread, one at a time.
+
+    Throughput is set by the slowest stage (on the KV260: the DPU, ~60 ms -> ~16-17 fps) instead
+    of the sum of the three; the time from a frame's arrival to its ids is not shorter.
+
+        take(timeout)  -> next item (with .rgb) or None
+        deliver(item, ids, stats, timings{pre,dpu,post}, t_start)
+        failed(item, exc)
+    """
+
+    def __init__(self, backend, take, deliver, failed, stop_event, name="pipeline"):
+        self.be, self.take, self.deliver, self.failed = backend, take, deliver, failed
+        self.stop_event, self.name = stop_event, name
+        self.free = queue.Queue()
+        for k in range(int(backend.n_slots)):
+            self.free.put(k)
+        self.to_dpu, self.to_post = queue.Queue(), queue.Queue()
+        self.threads = []
+
+    def start(self):
+        for stage, fn in (("prep", self._prep), ("dpu", self._dpu), ("post", self._post)):
+            t = threading.Thread(target=fn, daemon=True, name=f"{self.name}-{stage}")
+            t.start()
+            self.threads.append(t)
+        return self
+
+    def join(self, timeout=5.0):
+        end = time.monotonic() + timeout
+        for t in self.threads:
+            t.join(max(0.0, end - time.monotonic()))
+
+    def _get(self, q):
+        while not self.stop_event.is_set():
+            try:
+                return q.get(timeout=0.25)
+            except queue.Empty:
+                continue
+        return None
+
+    def _prep(self):
+        while not self.stop_event.is_set():
+            k = self._get(self.free)
+            if k is None:
+                return
+            item = self.take(0.25)
+            if item is None:
+                self.free.put(k)
+                continue
+            t0 = time.perf_counter()
+            try:
+                job, err = self.be.prepare(item.rgb, k), None
+            except Exception as exc:                          # noqa: BLE001 - delivered in order
+                job, err = dict(slot=k), exc
+            self.to_dpu.put((item, job, t0, err))
+
+    def _dpu(self):
+        while True:
+            m = self._get(self.to_dpu)
+            if m is None:
+                return
+            item, job, t0, err = m
+            if err is None:
+                try:
+                    self.be.run(job)
+                except Exception as exc:                      # noqa: BLE001
+                    err = exc
+            self.to_post.put((item, job, t0, err))
+
+    def _post(self):
+        while True:
+            m = self._get(self.to_post)
+            if m is None:
+                return
+            item, job, t0, err = m
+            ids = stats = None
+            if err is None:
+                try:
+                    ids, stats = self.be.finish(job)
+                except Exception as exc:                      # noqa: BLE001
+                    err = exc
+            self.free.put(job["slot"])                        # ids/stats are new arrays
+            if err is not None:
+                self.failed(item, err)
+            else:
+                self.deliver(item, ids, stats,
+                             dict(pre=job["pre"], dpu=job["dpu"], post=job["post"]), t0)
+
+
 class Pipeline(_Worker):
-    """slot -> backend -> health ids -> class fractions (+ a MapItem for posed frames)."""
+    """slot -> backend -> health ids -> class fractions (+ a MapItem for posed frames).
+
+    staged (default when the backend supports it, i.e. vart): a StagedRunner overlaps the CPU
+    prep, the DPU and the CPU post-processing of consecutive frames. Otherwise (or with
+    `staged=False`, the app's --no-pipeline) one thread runs the three in a row per frame."""
 
     name = "pipeline"
 
-    def __init__(self, backend, slot, to_health, map_worker=None, frame_log=None, log=print):
+    def __init__(self, backend, slot, to_health, map_worker=None, frame_log=None, log=print,
+                 staged=None):
         super().__init__(log)
         self.backend, self.slot, self.map_worker = backend, slot, map_worker
         self.frame_log = frame_log
@@ -97,9 +200,25 @@ class Pipeline(_Worker):
         self.frames_done = 0
         self.errors = 0
         self.last = dict(frame_id=0, class_frac=[0.0] * 4, stats=None, res="-")
+        can = bool(getattr(backend, "staged", False))
+        self.staged = can if staged is None else (bool(staged) and can)
+        self.runner = None
 
-    def _run(self):
-        nc = len(self.to_health)
+    def start(self):
+        if not self.staged:
+            return super().start()
+        self.runner = StagedRunner(self.backend, lambda t: self.slot.get(timeout=t),
+                                   self._deliver, self._failed, self.stop_event, self.name).start()
+        return self
+
+    def stop(self, timeout=5.0):
+        self.stop_event.set()
+        if self.runner is not None:
+            self.runner.join(timeout)
+        elif self.thread is not None:
+            self.thread.join(timeout)
+
+    def _run(self):                                           # serial: one frame at a time
         while not self.stop_event.is_set():
             f = self.slot.get(timeout=0.25)
             if f is None:
@@ -108,40 +227,49 @@ class Pipeline(_Worker):
             try:
                 ids, stats = self.backend.predict_with_stats(f.rgb)
             except Exception as exc:                          # keep serving; report once
-                self.errors += 1
-                self._error_once("inference", exc)
-                if f.reply is not None:                       # --reply: the client stays in step
-                    f.reply[0].failed(f.reply[1], f"inference failed on the board: "
-                                                  f"{type(exc).__name__}: {exc}")
+                self._failed(f, exc)
                 continue
-            t1 = time.perf_counter()
-            counts = np.bincount(ids.reshape(-1), minlength=nc)[:nc]
-            native_frac = (counts / float(ids.size)).astype(np.float32)   # nc values: free
-            if not self.identity:
-                counts = np.bincount(self.to_health, weights=counts, minlength=4)
-            frac = (counts[:4] / float(ids.size)).astype(np.float32)
-            if f.reply is not None:          # --reply: hand the ids to the connection's writer
-                f.reply[0].done(f.reply[1], ids, frac, stats, (t1 - t0) * 1e3,
-                                native_frac=native_frac)
-            if self.map_worker is not None and f.pose is not None:
-                health = ids if self.identity else np.take(self.to_health, ids)
-                self.map_worker.post(MapItem(health, f.pose, f.fov_h_deg, f.frame_id, f.reset_gen))
-            t2 = time.perf_counter()
-            tm = self.backend.timings
-            self.frames_done += 1
-            self.last = dict(frame_id=int(f.frame_id), class_frac=[round(float(v), 4) for v in frac],
-                             stats=None if stats is None else [round(float(v), 4) for v in stats],
-                             res=f"{f.width}x{f.height}")
-            self.window.add(infer_ms=(t1 - t0) * 1e3, pre_ms=tm.get("pre", 0.0),
-                            dpu_ms=tm.get("dpu", 0.0), post_ms=tm.get("post", 0.0),
-                            pipe_ms=(t2 - t0) * 1e3, latency_ms=(t2 - f.t_rx) * 1e3)
-            if self.frame_log is not None:
-                self.frame_log.frame(ids, dict(
-                    frame_id=int(f.frame_id), world_time_s=f.world_time_s, t_done=time.time(),
-                    rx_to_done_ms=round((t2 - f.t_rx) * 1e3, 2), infer_ms=round((t1 - t0) * 1e3, 2),
-                    pre_ms=round(tm.get("pre", 0.0), 2), dpu_ms=round(tm.get("dpu", 0.0), 2),
-                    post_ms=round(tm.get("post", 0.0), 2), pose=f.pose, fov_h_deg=f.fov_h_deg,
-                    reset_gen=f.reset_gen, class_frac=self.last["class_frac"]))
+            self._deliver(f, ids, stats, dict(self.backend.timings), t0)
+
+    def _failed(self, f, exc):
+        self.errors += 1
+        self._error_once("inference", exc)
+        if f.reply is not None:                               # --reply: the client stays in step
+            f.reply[0].failed(f.reply[1], f"inference failed on the board: "
+                                          f"{type(exc).__name__}: {exc}")
+
+    def _deliver(self, f, ids, stats, tm, t0):
+        """Everything after the class ids exist. Called from one thread only (serial loop or
+        the staged post thread). infer_ms = pre + DPU + post of this frame (compute, not the
+        waits between stages); pipe_ms = start of its prep -> delivered; latency_ms = received ->
+        delivered."""
+        nc = len(self.to_health)
+        infer_ms = tm.get("pre", 0.0) + tm.get("dpu", 0.0) + tm.get("post", 0.0)
+        counts = np.bincount(ids.reshape(-1), minlength=nc)[:nc]
+        native_frac = (counts / float(ids.size)).astype(np.float32)   # nc values: free
+        if not self.identity:
+            counts = np.bincount(self.to_health, weights=counts, minlength=4)
+        frac = (counts[:4] / float(ids.size)).astype(np.float32)
+        if f.reply is not None:              # --reply: hand the ids to the connection's writer
+            f.reply[0].done(f.reply[1], ids, frac, stats, infer_ms, native_frac=native_frac)
+        if self.map_worker is not None and f.pose is not None:
+            health = ids if self.identity else np.take(self.to_health, ids)
+            self.map_worker.post(MapItem(health, f.pose, f.fov_h_deg, f.frame_id, f.reset_gen))
+        t2 = time.perf_counter()
+        self.frames_done += 1
+        self.last = dict(frame_id=int(f.frame_id), class_frac=[round(float(v), 4) for v in frac],
+                         stats=None if stats is None else [round(float(v), 4) for v in stats],
+                         res=f"{f.width}x{f.height}")
+        self.window.add(infer_ms=infer_ms, pre_ms=tm.get("pre", 0.0),
+                        dpu_ms=tm.get("dpu", 0.0), post_ms=tm.get("post", 0.0),
+                        pipe_ms=(t2 - t0) * 1e3, latency_ms=(t2 - f.t_rx) * 1e3)
+        if self.frame_log is not None:
+            self.frame_log.frame(ids, dict(
+                frame_id=int(f.frame_id), world_time_s=f.world_time_s, t_done=time.time(),
+                rx_to_done_ms=round((t2 - f.t_rx) * 1e3, 2), infer_ms=round(infer_ms, 2),
+                pre_ms=round(tm.get("pre", 0.0), 2), dpu_ms=round(tm.get("dpu", 0.0), 2),
+                post_ms=round(tm.get("post", 0.0), 2), pose=f.pose, fov_h_deg=f.fov_h_deg,
+                reset_gen=f.reset_gen, class_frac=self.last["class_frac"]))
 
 
 class MapWorker(_Worker):

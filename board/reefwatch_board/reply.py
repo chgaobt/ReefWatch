@@ -39,6 +39,9 @@ Design (Unreal keeps one request in flight and gives up after 2 s):
   map thread rendered that this client has not had yet, once the client has asked with
   WANT_MINIMAP; each minimap is sent once). The map folds on its own thread at `--map-hz`, so,
   as on the PC server, MAP_METRICS lags the mask. CSEG v1 requests get v1 responses.
+* NAV_DRIVE (board navigation, docs/NAVIGATION.md): every v2 response to a request with the bit
+  carries the planner's current command as NAV_COMMAND (block 10), once a mission has started.
+  The receiver has already let the planner see the request (and its NAV_DONE ack).
 * A slow or dead client never blocks the pipeline: in reply mode the socket has a timeout
   (`--reply-timeout`, default 2 s = the Unreal client's own response deadline) that bounds each
   send; a send that times out or fails closes the connection (the stream is no longer framed)
@@ -85,10 +88,12 @@ class ReplyContext:
     POLICIES = ("lockstep", "processed")
 
     def __init__(self, to_health, map_worker=None, send_timeout=2.0, max_pending=64,
-                 policy="lockstep", log=print, server_info=None):
+                 policy="lockstep", log=print, server_info=None, nav=None):
         if policy not in self.POLICIES:
             raise ValueError(f"reply policy must be one of {self.POLICIES}, got {policy!r}")
         self.policy = policy
+        #: nav.NavPlanner (board navigation, block 10 NAV_COMMAND), or None: the board cannot drive
+        self.nav = nav
         lut = np.asarray(to_health, np.intp)
         pal = np.asarray(PP.HEALTH_PALETTE_RGBA, np.uint8)[lut]            # native id -> RGBA
         self.pal32 = np.ascontiguousarray(pal).view(np.uint32).reshape(-1)
@@ -330,6 +335,10 @@ class Replier:
         blocks += extra
         if result.error is not None:
             blocks.append((P.BLOCK_ERROR, result.error))
+        if entry.flags & P.FLAG_NAV_DRIVE and self.ctx.nav is not None:
+            nav_cmd = self.ctx.nav.command_bytes()      # the board's current command, every time
+            if nav_cmd is not None:
+                blocks.append((P.BLOCK_NAV_COMMAND, nav_cmd))
         blocks += self._info_blocks(entry, result, reused)
         total_ms = (time.perf_counter() - entry.t_rx) * 1e3
         head, parts = P.build_response_v2(result.frame_id, w, h, result.infer_ms, map_ms,

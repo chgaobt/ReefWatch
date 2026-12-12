@@ -1,0 +1,113 @@
+{
+ "started": "20261119_083050",
+ "xmodel": "board/models/coral_milestone_7c_512x768.xmodel",
+ "system": {
+  "host": "kria",
+  "kernel": "5.15.0-1027-xilinx-zynqmp",
+  "xmodel": "board/models/coral_milestone_7c_512x768.xmodel",
+  "xmodel_md5": "1cf85891f70f6e3c0dd3e40dac67fdad",
+  "xmutil_listapps": "Accelerator          Accel_type                            Base           Base_type      #slots(PL+AIE)         Active_slot\n\n                   reefwatch_dpu            XRT_FLAT                   reefwatch_dpu            XRT_FLAT               (0+0)                  0,\n                   reefwatch_old            XRT_FLAT                   reefwatch_old            XRT_FLAT               (0+0)                  -1\n                k26-starter-kits            XRT_FLAT                k26-starter-kits            XRT_FLAT               (0+0)                  -1\n                       reefwatch            XRT_FLAT                       reefwatch            XRT_FLAT               (0+0)                  -1\n                        pwm_test            XRT_FLAT                        pwm_test            XRT_FLAT               (0+0)                  -1",
+  "xdputil_query": "Not support this dpu arch !\n{\n    \"DPU IP Spec\":{\n        \"DPU Core Count\":1,\n        \"IP version\":\"v4.1.0\",\n        \"generation timestamp\":\"2023-02-21 21-30-00\",\n        \"git commit id\":\"7d32c41\",\n        \"git commit time\":2023022121,\n        \"regmap\":\"1to1 version\"\n    },\n    \"VAI Version\":{\n        \"libvart-runner.so\":\"Xilinx vart-runner Version: 3.5.0-966e125cfe19b51a6f938d6071f25dfd501fcd7e 6 2023-06-21-11:18:16 \",\n        \"libvitis_ai_library-dpu_task.so\":\"libopencv_imgcodecs.so.406: cannot open shared object file: No such file or directory\",\n        \"libxir.so\":\"Xilinx xir Version: xir-d3a2977139dbea13f483fb091f602d1bb42f21a8 2023-06-21-11:16:56\",\n        \"target_factory\":\"target-factory.3.5.0 e618c965234bcd7aea337e5fb3d910cc6ba5faea\"\n    },\n    \"kernels\":[\n        {\n            \"AIE Frequency (MHz)\":0,\n            \"DPU Arch\":\"DPUCZDX8G_ISA1_B4096\",\n            \"DPU Frequency (MHz)\":300,\n            \"IP Type\":\"DPU\",\n            \"Load Parallel\":2,\n            \"Load augmentation\":\"enable\",\n            \"Load minus mean\":\"disable\",\n            \"Save Parallel\":2,\n            \"XRT Frequency (MHz)\":300,\n            \"cu_addr\":\"0x80040000\",\n            \"cu_handle\":\"0xaaaae5cf6f80\",\n            \"cu_idx\":0,\n            \"cu_mask\":1,\n            \"cu_name\":\"DPUCZDX8G:DPUCZDX8G_1\",\n            \"device_id\":0,\n            \"fingerprint\":\"0x101000056010407\",\n            \"name\":\"DPU Core 0\"\n        }\n    ]\n}\nWARNING: Logging before InitGoogleLogging() is written to STDERR\nF20261119 08:30:51.708381  4121 xrt_device_handle_imp.cpp:327] Check failed: r == 0 cannot set read range! cu_index 0 cu_base_addr 2147745792 fingerprint 0x101000056010407 : Invalid argument [22]",
+  "power_sensors": [
+   "ina260_u14/power1"
+  ],
+  "backend": {
+   "backend": "vart",
+   "xmodel": "/home/ubuntu/ReefWatch/board/models/coral_milestone_7c_512x768.xmodel",
+   "subgraph": "subgraph_CoralSegDPU__CoralSegDPU_Conv2d_head__ret_349",
+   "input": [
+    1,
+    512,
+    768,
+    3
+   ],
+   "input_fix_point": 5,
+   "output": [
+    1,
+    512,
+    768,
+    7
+   ],
+   "output_fix_point": 3,
+   "stride": 1,
+   "num_classes": 7
+  },
+  "ok": true
+ },
+ "speed": {
+  "seconds_per_phase": 30,
+  "idle_W": {
+   "ina260_u14/power1": 4.754
+  },
+  "bit_exact": {
+   "max_abs_diff": 0,
+   "mean_abs_diff": 0.0,
+   "argmax_agreement": 1.0
+  },
+  "dpu_only": {
+   "runs": 498,
+   "median_ms": 59.3,
+   "p95_ms": 59.4,
+   "fps": 16.86,
+   "power_W": {
+    "ina260_u14/power1": 8.798
+   }
+  },
+  "full_frame": {
+   "runs": 265,
+   "median_ms": {
+    "pre": 20.31,
+    "dpu": 59.46,
+    "post": 32.61,
+    "total": 112.44
+   },
+   "fps": 8.89,
+   "power_W": {
+    "ina260_u14/power1": 6.965
+   }
+  },
+  "xdputil_t1": {
+   "fps": null,
+   "power_W": {
+    "ina260_u14/power1": 4.775
+   },
+   "output_tail": "WARNING: Logging before InitGoogleLogging() is written to STDERR\nI20261119 08:32:15.202996  4198 xrt_device_handle_imp.cpp:263] waiting for process to release the resource: DPU_0"
+  },
+  "xdputil_t2": {
+   "fps": null,
+   "power_W": {
+    "ina260_u14/power1": 4.799
+   },
+   "output_tail": "WARNING: Logging before InitGoogleLogging() is written to STDERR\nI20261119 08:35:16.896704  4585 xrt_device_handle_imp.cpp:263] waiting for process to release the resource: DPU_0"
+  },
+  "energy_sensor": "ina260_u14/power1",
+  "energy": {
+   "dpu_only": {
+    "W": 8.798,
+    "J_per_inference": 0.5218,
+    "J_above_idle": 0.2399
+   },
+   "full_frame": {
+    "W": 6.965,
+    "J_per_inference": 0.7835,
+    "J_above_idle": 0.2487
+   },
+   "xdputil_t1": null,
+   "xdputil_t2": null
+  },
+  "req2_pass": false
+ },
+ "accuracy": {
+  "bl": {
+   "items": 100,
+   "runs": 100,
+   "mean_ms": 105.66
+  },
+  "cs": {
+   "items": 473,
+   "runs": 946,
+   "mean_ms": 102.5
+  },
+  "ok": true
+ }
+}

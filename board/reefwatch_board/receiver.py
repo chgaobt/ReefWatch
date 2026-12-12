@@ -223,6 +223,12 @@ class Receiver:
                     self.log(f"[rx] RESET_MAP at frame {r['frame_id']} (generation {self.reset_gen})")
                 prev_reset = reset
 
+                # board navigation (NAV_DRIVE / NAV_DONE ride on the flags): start / advance the
+                # mission before the request is registered, so its response carries the new command
+                nav = None if self.reply_ctx is None else self.reply_ctx.nav
+                if nav is not None and r["version"] == P.VERSION_V2:
+                    nav.observe(r["flags"], r["cam"] if r["pose_valid"] else None, self.reset_gen)
+
                 reply = None
                 if replier is not None:              # reply mode: register before the hand-off
                     entry = replier.expect(r["frame_id"], w, h, r["version"], r["flags"],

@@ -304,6 +304,168 @@ class TestVartBackendFaked(unittest.TestCase):
         self.assertIn("xdputil query", str(cm.exception))
 
 
+# --------------------------------------------------------------------------- input fill (cv2)
+@unittest.skipUnless(PP.cv2 is not None, "OpenCV not installed (the numpy path runs)")
+class TestInt8InputCv2(unittest.TestCase):
+    def test_cv2_fill_is_byte_identical_to_numpy(self):
+        rng = np.random.default_rng(7)
+        # reflect cases, replicate cases (a pad >= the image), no pad, 1 px, oversized (shrunk)
+        for (h, w) in [(360, 640), (512, 768), (512, 384), (256, 300), (100, 50), (511, 767),
+                       (1, 1), (300, 768), (512, 500), (720, 1280), (900, 600)]:
+            rgb = rng.integers(0, 256, (h, w, 3)).astype(np.uint8)
+            a, b = PP.Int8Input(512, 768, 5, use_cv2=False), PP.Int8Input(512, 768, 5, use_cv2=True)
+            self.assertTrue(b.use_cv2 and not a.use_cv2)
+            self.assertEqual(a.fill(rgb), b.fill(rgb), (h, w))
+            np.testing.assert_array_equal(a.buf, b.buf, err_msg=f"{h}x{w}")
+
+    def test_cv2_fill_on_a_non_contiguous_view(self):
+        rgb = np.random.default_rng(8).integers(0, 256, (512, 1024, 3)).astype(np.uint8)[:, 256:]
+        a, b = PP.Int8Input(512, 768, 5, use_cv2=False), PP.Int8Input(512, 768, 5, use_cv2=True)
+        a.fill(rgb)
+        b.fill(rgb)
+        np.testing.assert_array_equal(a.buf, b.buf)
+
+
+# --------------------------------------------------------------------------- staged pipeline
+class _SlowEchoRunner(_FakeRunner):
+    """A fake DPU that takes `ms` per frame and answers each frame with a class read from its
+    input (the int8 of pixel (0, 0), mod 7), so a mixed-up buffer slot shows in the ids."""
+
+    def __init__(self, in_dims, out_dims, ms=40.0):
+        super().__init__(in_dims, out_dims)
+        self.ms = ms
+        self.events = []                        # (t_start, t_end) per execute
+        self.lock = threading.Lock()
+        self.in_flight = self.max_in_flight = 0
+
+    def execute_async(self, inputs, outputs):
+        (x,), (y,) = inputs, outputs
+        assert x.shape == self.in_dims and x.dtype == np.int8 and x.flags.c_contiguous
+        with self.lock:
+            self.in_flight += 1
+            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        t0 = time.perf_counter()
+        time.sleep(self.ms / 1000.0)
+        y[...] = 0
+        y[..., (int(x[0, 0, 0, 0]) + 128) % 7] = 10
+        with self.lock:
+            self.in_flight -= 1
+            self.events.append((t0, time.perf_counter()))
+        self.calls += 1
+        return self.calls
+
+
+class TestStagedPipeline(unittest.TestCase):
+    def setUp(self):
+        import types
+        from reefwatch_board.backends import VartBackend
+        self.runner = _SlowEchoRunner((1, 512, 768, 3), (1, 512, 768, 7))
+        sgs = [_FakeSubgraph("dpu_main", "DPU")]
+        root = types.SimpleNamespace(toposort_child_subgraph=lambda: sgs)
+        graph = types.SimpleNamespace(get_root_subgraph=lambda: root)
+        xir = types.ModuleType("xir")
+        xir.Graph = types.SimpleNamespace(deserialize=lambda path: graph)
+        vart = types.ModuleType("vart")
+        vart.Runner = types.SimpleNamespace(create_runner=lambda sg, mode: self.runner)
+        self._saved = {k: sys.modules.get(k) for k in ("vart", "xir")}
+        sys.modules.update(vart=vart, xir=xir)
+        self.be = VartBackend("fake.xmodel", log=lambda m: None)
+
+    def tearDown(self):
+        for k, v in self._saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+    @staticmethod
+    def _frames(n):
+        import types
+        return [types.SimpleNamespace(i=i, rgb=np.full((360, 640, 3), 17 * i, np.uint8))
+                for i in range(n)]
+
+    def _expected(self, f):
+        return (int(PP.quant_lut(5)[0][17 * f.i]) + 128) % 7
+
+    def test_stages_equal_predict_with_stats(self):
+        f = self._frames(3)[2]
+        ids, stats = self.be.predict_with_stats(f.rgb)
+        job = self.be.run(self.be.prepare(f.rgb, 2))
+        ids2, stats2 = self.be.finish(job)
+        np.testing.assert_array_equal(ids, ids2)
+        np.testing.assert_array_equal(stats, stats2)
+        self.assertTrue((ids == self._expected(f)).all())
+        self.assertEqual(set(job) >= {"pre", "dpu", "post", "slot"}, True)
+
+    def test_in_order_correct_overlapped_and_errors_in_place(self):
+        from reefwatch_board.pipeline import StagedRunner
+        frames = self._frames(10)
+        bad = frames[4]
+        src = list(frames)
+        lock = threading.Lock()
+        preps = []
+        real_prepare = self.be.prepare
+
+        def prepare(rgb, slot):
+            t0 = time.perf_counter()
+            if rgb is bad.rgb:
+                raise ValueError("bad frame")
+            job = real_prepare(rgb, slot)
+            preps.append((t0, time.perf_counter()))
+            return job
+        self.be.prepare = prepare
+
+        def take(timeout):
+            with lock:
+                return src.pop(0) if src else None
+        out, done = [], threading.Event()
+
+        def deliver(item, ids, stats, tm, t0):
+            out.append(("ok", item.i, bool((ids == self._expected(item)).all()), tm))
+            if len(out) == len(frames):
+                done.set()
+
+        def failed(item, exc):
+            out.append(("err", item.i, str(exc), None))
+            if len(out) == len(frames):
+                done.set()
+        stop = threading.Event()
+        r = StagedRunner(self.be, take, deliver, failed, stop).start()
+        self.assertTrue(done.wait(TIMEOUT))
+        stop.set()
+        r.join()
+        self.assertEqual([o[1] for o in out], list(range(10)))             # FIFO order
+        self.assertEqual(out[4][:3], ("err", 4, "bad frame"))               # the error, in place
+        self.assertTrue(all(o[2] for o in out if o[0] == "ok"))           # right slot, right ids
+        self.assertEqual(sorted(r.free.queue), [0, 1, 2])                   # every slot returned
+        self.assertEqual(self.runner.max_in_flight, 1)                       # one DPU job at a time
+        # overlap: some prep ran while the DPU was busy with an earlier frame
+        ev = self.runner.events
+        self.assertTrue(any(s < p0 < e for (s, e) in ev for (p0, _) in preps))
+
+    def test_pipeline_staged_through_newest_slot(self):
+        from reefwatch_board.pipeline import Pipeline
+        import types
+        slot = NewestSlot()
+        p = Pipeline(self.be, slot, PP.to_health_table(7), log=lambda m: None).start()
+        try:
+            self.assertTrue(p.staged and p.runner is not None)
+            for i in range(6):
+                f = types.SimpleNamespace(frame_id=i + 1, rgb=np.full((360, 640, 3), 17 * i, np.uint8),
+                                          reply=None, pose=None, width=640, height=360,
+                                          t_rx=time.perf_counter(), world_time_s=0.0,
+                                          fov_h_deg=90.0, reset_gen=0)
+                slot.put(f)
+                self.assertTrue(wait_for(lambda: p.frames_done + slot.dropped >= i + 1))
+            self.assertTrue(wait_for(lambda: p.frames_done + slot.dropped == 6))
+            self.assertEqual(p.last["frame_id"], 6)
+            self.assertEqual(p.errors, 0)
+        finally:
+            p.stop()
+        q = Pipeline(self.be, NewestSlot(), PP.to_health_table(7), staged=False, log=lambda m: None)
+        self.assertFalse(q.staged)
+
+
 # --------------------------------------------------------------------------- vart (shim)
 FAKE_VITIS = os.path.join(BOARD_DIR, "tools", "fake_vitis")
 XMODEL_768 = os.path.join(BOARD_DIR, "models", "coral_milestone_7c_512x768.xmodel")

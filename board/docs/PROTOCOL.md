@@ -73,7 +73,7 @@ Response (exactly one per request):
 | 16 | height | uint32 | 360 |
 | 20 | fmt | uint32 | 0 = RGB8 (always 0 from Unreal), 1 = JPEG |
 | 24 | payload_len | uint32 | `w*h*3` for fmt 0 |
-| 28 | flags | uint32 | bit 0 `POSE_VALID`, bit 1 `WANT_MINIMAP`, bit 2 `RESET_MAP`, bit 3 `STREAM_REPLIES`, bit 4 `WANT_INFO`, bit 5 `WANT_NATIVE_CLASSES`, bits 8-11 `WATER_LOOK` (informational) |
+| 28 | flags | uint32 | bit 0 `POSE_VALID`, bit 1 `WANT_MINIMAP`, bit 2 `RESET_MAP`, bit 3 `STREAM_REPLIES`, bit 4 `WANT_INFO`, bit 5 `WANT_NATIVE_CLASSES`, bit 6 `NAV_DRIVE`, bits 8-11 `WATER_LOOK` (informational), bits 16-23 `NAV_DONE` |
 | 32 | cam_x | float32 | capture camera world location, cm (`SegCapture->GetComponentLocation()`) |
 | 36 | cam_y | float32 | |
 | 40 | cam_z | float32 | |
@@ -101,6 +101,8 @@ Pose semantics (what the health map relies on):
 | `WANT_INFO` | `1 << 4` | add `FRAME_INFO` (block 7) to every response and `SERVER_INFO` (block 8) to the first response of the connection. Implied by `STREAM_REPLIES`. The Unreal client sets it in every mode except send-only |
 | `WANT_NATIVE_CLASSES` | `1 << 5` | per request: colour this response's `MASK_RGBA` in the model's **native** classes and add `CLASS_FRAC_NATIVE` (block 9). Honoured only by a server whose `SERVER_INFO` lists `native_classes` (a 7-class model); others ignore it and answer in the 4 health colours with no block 9. `CLASS_FRAC`, `STATS` and the map are unchanged (always health). The Unreal client sets it while "Mask classes: 7" is selected, never in send-only. See "Classes and palette" |
 | `WATER_LOOK` | bits 8-11, `(flags >> 8) & 0xF` | the water-look preset active when the frame was captured: 0 not reported (older clients), 1 `training`, 2 `tabuhan`, 3 `clear`, 4 `off`, 15 another preset (`docs/WATER_LOOK.md`). Informational only: servers and the board ignore it, but `--record` keeps the raw header, so recordings say which look the model saw (`tools/water/measure_recording.py`). Other bits stay 0 |
+| `NAV_DRIVE` | `1 << 6` | board-driven survey (`NAVIGATION.md`): the client flies the waypoints of `NAV_COMMAND` (block 10) and wants one on every response. Only to a server whose `SERVER_INFO` says `"nav": true`; others ignore it |
+| `NAV_DONE` | bits 16-23, `(flags >> 16) & 0xFF` | with `NAV_DRIVE`: `seq & 0xFF` of the last `NAV_COMMAND` the client finished (reached its last waypoint); 0 = none |
 
 With `POSE_VALID` clear the server answers blocks 1-3 only.
 
@@ -129,6 +131,7 @@ With `POSE_VALID` clear the server answers blocks 1-3 only.
 | 7 | `FRAME_INFO` | 32 B, below | only on request (`WANT_INFO` / `STREAM_REPLIES`); a reader accepts a longer block and ignores the tail |
 | 8 | `SERVER_INFO` | UTF-8 JSON, one line: `{"name": "PC GPU", "kind": "pc", ...}` | only on request, once per connection; `name` is the HUD's mask-source label; `health_classes` / `native_classes` drive the HUD legend (below) |
 | 9 | `CLASS_FRAC_NATIVE` | uint32 `count`, then float32[`count`]: pixel share of each native class, in `native_classes` order (7 for the milestone model) | only when the request had `WANT_NATIVE_CLASSES` **and** the server honoured it; its presence means `MASK_RGBA` is in the native colours. Length must be `4 + 4*count`, `1 <= count <= 32`; a malformed block is ignored (the mask is then read as health) |
+| 10 | `NAV_COMMAND` | UTF-8 JSON, one line: the board's current navigation command (`seq`, `mission`, `state`, `speed_cms`, `waypoints`, `patch`, `patches_done/total`, `end`), see `NAVIGATION.md` | only on responses to `NAV_DRIVE` requests once a mission has started (board `--reply`, not `--no-nav`); the same command repeats until the next one, so a lost response loses nothing |
 
 `FRAME_INFO` (little-endian):
 

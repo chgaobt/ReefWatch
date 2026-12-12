@@ -169,6 +169,29 @@ To make it permanent on Ubuntu, first look at what manages the network (`ls /etc
   `sudo nmcli con add type ethernet ifname eth0 con-name reefwatch ipv4.method manual ipv4.addresses 192.168.1.2/24 && sudo nmcli con up reefwatch`.
 - PetaLinux: `ifconfig eth0 192.168.1.2 netmask 255.255.255.0 up`, or the same `ip addr` lines.
 
+### The bench setup we actually use (every session, same order)
+
+The bench PC shares its Wi-Fi over the USB Ethernet adapter ("Ethernet 2"), which holds a
+manual **192.168.137.1/24**. The board comes up with **no IPv4 address** of its own, only an IPv6
+link-local one, so each session starts like this:
+
+1. Find the board over IPv6. The `%22` is the PC adapter's interface index
+   (`Get-NetAdapter -Name "Ethernet 2"`); it can change after a replug.
+   ```bat
+   ping -6 ff02::1%22
+   ssh ubuntu@fe80::9095:ace1:8d54:d22f%22
+   ```
+   "Connection refused" means the board is still booting.
+2. Load the PL app (DPU + PWM timers): `sudo xmutil unloadapp; sudo xmutil loadapp reefwatch_dpu`.
+3. Give the board its IPv4 address. It is temporary and gone after a reboot, so repeat it every
+   session:
+   ```sh
+   sudo ip addr add 192.168.137.2/24 dev eth0
+   ```
+   Unreal's segmentation link needs it (`-segserver=192.168.137.2 -segport=5556`): the sim's
+   TCP client can't use an IPv6 link-local address with a `%zone`. MAVLink to the control program
+   works on either address (`-mavlink=[fe80::9095:ace1:8d54:d22f%22]:14550`).
+
 ## 2. Ping and ssh
 
 ```bat
@@ -465,6 +488,23 @@ line adds `streamed`; `metrics.json` `replies` gains `streamed` and `skipped`.
 ```sh
 (PC)     tools\run_sim.bat -segserver=192.168.1.2 -detectmode=realtime      (or realtime_mc, synced)
 ```
+
+**Pipelined inference (default since 2026-12-07).** With `--backend vart` the pipeline runs on three
+threads: the CPU prep of frame N+1, the DPU on frame N and the CPU post-processing of frame N-1
+overlap (`pipeline.StagedRunner`, three buffer slots, results in order). The input fill uses
+`cv2.LUT` + `cv2.copyMakeBorder` when OpenCV is there (byte-identical to the numpy path, 7 ms
+instead of 20 ms). `--no-pipeline` runs the old one-frame-at-a-time loop for A/B. Measured on the
+KV260 (2026-12-07):
+
+| | one at a time | pipelined |
+|---|---:|---:|
+| `fpga_tests/board_tests.py` speed, back-to-back frames | 10.0 fps | 16.7 fps (= the DPU alone) |
+| Unreal `-detectmode=realtime -autosurvey`, 10 Hz camera, ~90 s: frames segmented / skipped | 9.2 fps / 8 % | 10.0 fps / 0 % |
+| same: board receive -> ids, median | 157 ms | 110 ms |
+| same: Unreal capture -> mask shown (AUVPERF e2e) | 254 ms | 184 ms |
+
+Synced mode (one request in flight) cannot gain from pipelining: the next frame only comes after
+the previous answer.
 
 Measured on the dev PC (2026-11-02, the board program with `torch --emulate-dpu` and `--map-hz 1`,
 Unreal on the same machine in normal mode, `-autosurvey`): see `docs/FPGA_INTERFACE.md`,

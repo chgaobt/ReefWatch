@@ -75,14 +75,29 @@ FLAG_WANT_INFO = 1 << 4
 #: colour MASK_RGBA in the model's native classes and add CLASS_FRAC_NATIVE (block 9), if the
 #: server supports it (SERVER_INFO "native_classes"); old servers ignore the bit
 FLAG_WANT_NATIVE_CLASSES = 1 << 5
+#: board-driven survey: the client flies the waypoints of NAV_COMMAND (block 10) and wants one on
+#: every response (board/docs/NAVIGATION.md); servers that cannot drive ignore the bit
+FLAG_NAV_DRIVE = 1 << 6
 # bits 8..11: water-look preset id (informational, ignored by the server; docs/WATER_LOOK.md)
 WATER_LOOK_SHIFT = 8
 WATER_LOOK_NAMES = {0: "unreported", 1: "training", 2: "tabuhan", 3: "clear", 4: "off", 15: "other"}
+# bits 16..23: NAV_DONE, low 8 bits of the seq of the last NAV_COMMAND the client finished (0 = none)
+NAV_DONE_SHIFT = 16
 
 
 def water_look(flags):
     """Name of the water look a CSG2 request was captured with (flags bits 8..11)."""
     return WATER_LOOK_NAMES.get((int(flags) >> WATER_LOOK_SHIFT) & 0xF, "unknown")
+
+
+def nav_done(flags) -> int:
+    """NAV_DONE of a CSG2 request (flags bits 16..23): seq & 0xFF of the last finished command."""
+    return (int(flags) >> NAV_DONE_SHIFT) & 0xFF
+
+
+def nav_flags(done_seq=0) -> int:
+    """Request flag bits a board-driven client sets: NAV_DRIVE + NAV_DONE(done_seq)."""
+    return FLAG_NAV_DRIVE | ((int(done_seq) & 0xFF) << NAV_DONE_SHIFT)
 
 # response block ids (v2)
 BLOCK_MASK_RGBA = 1
@@ -96,11 +111,15 @@ BLOCK_SERVER_INFO = 8
 #: count u32 + float32[count]: pixel fraction of each native class, in SERVER_INFO
 #: "native_classes" order; only on a response whose mask is in native colours (WANT_NATIVE_CLASSES)
 BLOCK_CLASS_FRAC_NATIVE = 9
+#: UTF-8 JSON, one line: the board's current navigation command (board/docs/NAVIGATION.md); only on
+#: responses to requests with FLAG_NAV_DRIVE, once a mission has started
+BLOCK_NAV_COMMAND = 10
 
 BLOCK_NAMES = {BLOCK_MASK_RGBA: "MASK_RGBA", BLOCK_CLASS_FRAC: "CLASS_FRAC", BLOCK_STATS: "STATS",
                BLOCK_MAP_METRICS: "MAP_METRICS", BLOCK_MINIMAP_PNG: "MINIMAP_PNG",
                BLOCK_ERROR: "ERROR", BLOCK_FRAME_INFO: "FRAME_INFO",
-               BLOCK_SERVER_INFO: "SERVER_INFO", BLOCK_CLASS_FRAC_NATIVE: "CLASS_FRAC_NATIVE"}
+               BLOCK_SERVER_INFO: "SERVER_INFO", BLOCK_CLASS_FRAC_NATIVE: "CLASS_FRAC_NATIVE",
+               BLOCK_NAV_COMMAND: "NAV_COMMAND"}
 #: most entries a CLASS_FRAC_NATIVE block may carry (the C++ client's limit)
 MAX_NATIVE_CLASSES = 32
 
@@ -318,4 +337,6 @@ def parse_response_v2(header_bytes, payload) -> dict:
         out["server_info"] = json.loads(b[BLOCK_SERVER_INFO].decode("utf-8"))
     if BLOCK_CLASS_FRAC_NATIVE in b:
         out["class_frac_native"] = unpack_class_frac_native(b[BLOCK_CLASS_FRAC_NATIVE])
+    if BLOCK_NAV_COMMAND in b:
+        out["nav_command"] = json.loads(b[BLOCK_NAV_COMMAND].decode("utf-8"))
     return out

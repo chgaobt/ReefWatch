@@ -57,6 +57,9 @@ def make_parser():
                     help="torch --emulate-dpu: model input HxW (vart reads it from the xmodel)")
     ap.add_argument("--seven-to-health", choices=["health", "readme"], default="health")
     ap.add_argument("--warmup-res", default="640x360", help="WxH run once before READY ('' = none)")
+    ap.add_argument("--no-pipeline", action="store_true",
+                    help="vart: run prep, DPU and post-processing one frame at a time (the pre-2026-12-07 "
+                         "path; for A/B). Default: the three overlapped on three threads")
     rg = ap.add_argument_group("reply mode (off by default: one-way, nothing is sent back)")
     rg.add_argument("--reply", action="store_true",
                     help="answer each request on the frame socket with a CSG2 (or CSEG v1) response: "
@@ -68,6 +71,16 @@ def make_parser():
     rg.add_argument("--reply-timeout", type=float, default=2.0,
                     help="max seconds one response may take to send before the client is dropped "
                          "(2 = the Unreal client's own response deadline)")
+    ng = ap.add_argument_group("navigation (--reply only; docs/NAVIGATION.md): the board drives a "
+                               "client that sets NAV_DRIVE")
+    ng.add_argument("--no-nav", action="store_true", help="never drive (no NAV_COMMAND, SERVER_INFO nav false)")
+    ng.add_argument("--nav-patch-cm", type=float, default=500.0, help="target patch side, cm")
+    ng.add_argument("--nav-inset-cm", type=float, default=60.0, help="plot inset from the DEM edge, cm")
+    ng.add_argument("--nav-spacing-cm", type=float, default=120.0, help="max lawnmower leg spacing, cm")
+    ng.add_argument("--nav-step-cm", type=float, default=150.0, help="waypoint step, cm")
+    ng.add_argument("--nav-altitude-cm", type=float, default=120.0, help="above the DEM surface, cm")
+    ng.add_argument("--nav-survey-speed", type=float, default=50.0, help="cm/s on a patch")
+    ng.add_argument("--nav-transit-speed", type=float, default=75.0, help="cm/s descending / between patches")
     mg = ap.add_argument_group("health map")
     mg.add_argument("--dem", default=DEFAULT_DEM)
     mg.add_argument("--gt", default=DEFAULT_GT, help="bleached ground truth (optional; adds IoU)")
@@ -129,14 +142,34 @@ def build_runner(args, log):
     return runner
 
 
-def make_server_info(args, backend):
+def build_nav(args, log):
+    """The navigation planner (reply mode with a DEM), or None: the board cannot drive."""
+    if not args.reply or args.no_nav:
+        return None
+    if not os.path.isfile(args.dem):
+        log(f"[nav] DISABLED - DEM not found: {args.dem}")
+        return None
+    from .nav import NavConfig, NavPlanner, Plot
+    cfg = NavConfig(patch_cm=args.nav_patch_cm, inset_cm=args.nav_inset_cm,
+                    spacing_cm=args.nav_spacing_cm, step_cm=args.nav_step_cm,
+                    altitude_cm=args.nav_altitude_cm, survey_speed_cms=args.nav_survey_speed,
+                    transit_speed_cms=args.nav_transit_speed)
+    nav = NavPlanner(Plot(args.dem), cfg, log=log)
+    d = nav.describe()
+    log(f"[nav] ON: {d['grid'][0]}x{d['grid'][1]} patches of {d['patch_size_cm'][0]:g} x "
+        f"{d['patch_size_cm'][1]:g} cm ({d['skipped']} skipped, too little reef), legs <= "
+        f"{cfg.spacing_cm:g} cm, {cfg.altitude_cm:g} cm above the reef; drives clients that set NAV_DRIVE")
+    return nav
+
+
+def make_server_info(args, backend, nav=None):
     """SERVER_INFO block body for this board program."""
     from reefwatch_runtime import protocol as P
     d = backend.describe()
     extra = dict(program=f"reefwatch_board {__version__}", backend=d.get("backend"),
                  streaming=True, classes=int(backend.num_classes),
                  health_classes=P.class_table(PP.HEALTH_NAMES, PP.HEALTH_PALETTE_RGBA),
-                 mask_default=4)
+                 mask_default=4, nav=nav is not None)
     nat = PP.native_classes(backend.num_classes)
     if nat is not None:                  # WANT_NATIVE_CLASSES is honoured
         extra["native_classes"] = P.class_table(*nat)
@@ -158,6 +191,7 @@ class App:
         self.receiver = self.pipeline = self.map_worker = self.saver = self.status = None
         self.frame_log = None
         self.reply_ctx = None
+        self.nav = None
         self._status_fh = None
         self._prev = None
 
@@ -189,9 +223,10 @@ class App:
             self.saver = Saver(runner, self.out_dir, a.save_every, extra=self._save_extra,
                                log=log).start()
         if a.reply:
-            info = make_server_info(a, self.backend)
+            self.nav = build_nav(a, log)
+            info = make_server_info(a, self.backend, self.nav)
             self.reply_ctx = ReplyContext(to_health, self.map_worker, send_timeout=a.reply_timeout,
-                                          log=log, server_info=info)
+                                          log=log, server_info=info, nav=self.nav)
             log(f"[reply] ON: one CSG2/CSEG response per request on :{a.port} (mask in the 4 "
                 f"health colours, or the 7 native ones for WANT_NATIVE_CLASSES "
                 f"({'on' if self.reply_ctx.native_supported else 'not with this model'}), "
@@ -199,7 +234,10 @@ class App:
                 f"that ran are answered; send timeout {a.reply_timeout:g} s; name '{server_name(a)}'")
         frames = NewestSlot()
         self.pipeline = Pipeline(self.backend, frames, to_health, self.map_worker,
-                                 frame_log=self.frame_log, log=log).start()
+                                 frame_log=self.frame_log, log=log,
+                                 staged=not a.no_pipeline).start()
+        log("[board] pipeline: " + ("prep / DPU / post overlapped on 3 threads" if self.pipeline.staged
+                                    else "one frame at a time"))
         self.receiver = Receiver(frames, a.host, a.port, log=log, on_disconnect=self._on_disconnect,
                                  reply_ctx=self.reply_ctx)
         self.receiver.bind()
@@ -219,6 +257,7 @@ class App:
                      frames_rx=r.frames_rx if r else 0,
                      frames_dropped=r.slot.dropped if r else 0,
                      frames_inferred=p.frames_done if p else 0,
+                     pipelined=bool(p.staged) if p else None,
                      map_folded=m.folded if m else 0,
                      map_superseded=m.dropped if m else 0,
                      uptime_s=round(time.time() - self.t_start, 1))
@@ -254,13 +293,15 @@ class App:
                  dpu_ms=round(avg["dpu_ms"], 2), post_ms=round(avg["post_ms"], 2),
                  pipe_ms=round(avg["pipe_ms"], 2), latency_ms=round(avg["latency_ms"], 2),
                  res=p.last["res"], class_frac=p.last["class_frac"], stats=p.last["stats"],
-                 errors=p.errors)
+                 errors=p.errors, pipelined=p.staged)
         if rc is not None:
             s["reply"] = dict(sent=rc.sent, tx_fps=round((cur["tx"] - prev["tx"]) / dt, 2),
                               tx_MBps=round((cur["tx_bytes"] - prev["tx_bytes"]) / dt / 1e6, 2),
                               reused=rc.reused, failed=rc.failed, minimaps=rc.minimaps,
                               closed_slow=rc.closed_slow, streamed=rc.streamed,
                               skipped=rc.skipped)
+        if self.nav is not None:
+            s["nav"] = self.nav.status()
         png, serial = None, 0
         if mw is not None:
             mn, mavg = mw.window.take()
@@ -289,8 +330,11 @@ class App:
         rp = s.get("reply")
         tx = "" if rp is None else (f" | tx {rp['tx_fps']:5.2f} fps {rp['tx_MBps']:4.1f} MB/s"
                                     + (" streamed" if rp["streamed"] else ""))
+        nv = s.get("nav")
+        nav = "" if nv is None or nv["state"] == "IDLE" else (
+            f" | nav {nv['state']} {nv['patches_done']}/{nv['patches_total']} seq {nv['seq']}")
         return (f"[board] rx {s['rx_fps']:5.2f} fps {s['rx_MBps']:4.1f} MB/s drop {s['dropped_s']:2d} | "
-                f"infer {s['infer_ms']:6.2f} ms{dpu} {s['pipe_fps']:5.2f} fps{mp}{tx} | "
+                f"infer {s['infer_ms']:6.2f} ms{dpu} {s['pipe_fps']:5.2f} fps{mp}{tx}{nav} | "
                 f"frames {s['frames_rx']} | {s['client']}")
 
     # ------------------------------------------------------------------ run

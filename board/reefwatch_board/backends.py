@@ -26,6 +26,7 @@ class Backend:
     name = "base"
     num_classes = 7
     bleached_idx = 0
+    staged = False             # True: prepare(rgb, slot) / run(job) / finish(job) exist
 
     def __init__(self):
         self.timings = {}
@@ -141,6 +142,8 @@ class VartBackend(Backend):
     """
 
     name = "vart"
+    staged = True              # has prepare / run / finish (pipeline.StagedRunner)
+    n_slots = 3                # frames in flight: one per stage
 
     def __init__(self, xmodel=None, log=print, pynq_overlay=None):
         super().__init__()
@@ -181,24 +184,43 @@ class VartBackend(Backend):
         self.num_classes = out_c
         self.bleached_idx = PP.bleached_index(out_c)
         self.out_scale = 2.0 ** -self.out_fix
-        self.inp = PP.Int8Input(in_h, in_w, self.in_fix)
-        self.out = np.empty(self.out_dims, np.int8, order="C")
+        # one input + output buffer per frame in flight (pipeline.StagedRunner: prep, DPU, post)
+        self.inps = [PP.Int8Input(in_h, in_w, self.in_fix) for _ in range(self.n_slots)]
+        self.outs = [np.empty(self.out_dims, np.int8, order="C") for _ in range(self.n_slots)]
+        self.inp, self.out = self.inps[0], self.outs[0]
         self.with_stats = True
 
-    def predict_with_stats(self, rgb):
+    # The three stages, each on its own buffer slot so they can run on three threads at once:
+    # prepare (CPU) -> run (DPU; the VART wait releases the GIL) -> finish (CPU).
+    # predict_with_stats = all three in a row on slot 0.
+    def prepare(self, rgb, slot=0):
         t0 = time.perf_counter()
         h0, w0 = rgb.shape[:2]
-        h, w = self.inp.fill(rgb)
-        t1 = time.perf_counter()
-        job = self.runner.execute_async([self.inp.buf], [self.out])
-        self.runner.wait(job)
-        t2 = time.perf_counter()
-        logits = self.out[0]
-        ids = PP.logits_to_ids(logits, h, w, self.stride, h0, w0)
+        h, w = self.inps[slot].fill(rgb)
+        return dict(slot=slot, h=h, w=w, h0=h0, w0=w0, pre=(time.perf_counter() - t0) * 1e3)
+
+    def run(self, job):
+        t0 = time.perf_counter()
+        k = job["slot"]
+        self.runner.wait(self.runner.execute_async([self.inps[k].buf], [self.outs[k]]))
+        job["dpu"] = (time.perf_counter() - t0) * 1e3
+        return job
+
+    def finish(self, job):
+        """-> (ids, stats). Both are new arrays: the slot can be reused as soon as this returns."""
+        t0 = time.perf_counter()
+        logits = self.outs[job["slot"]][0]
+        h, w = job["h"], job["w"]
+        ids = PP.logits_to_ids(logits, h, w, self.stride, job["h0"], job["w0"])
         stats = (PP.logit_stats(logits, h, w, self.stride, self.out_scale, self.bleached_idx)
                  if self.with_stats else None)
-        t3 = time.perf_counter()
-        self.timings = dict(pre=(t1 - t0) * 1e3, dpu=(t2 - t1) * 1e3, post=(t3 - t2) * 1e3)
+        job["post"] = (time.perf_counter() - t0) * 1e3
+        return ids, stats
+
+    def predict_with_stats(self, rgb):
+        job = self.run(self.prepare(rgb, 0))
+        ids, stats = self.finish(job)
+        self.timings = dict(pre=job["pre"], dpu=job["dpu"], post=job["post"])
         return ids, stats
 
     def describe(self) -> dict:
