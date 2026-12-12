@@ -1,0 +1,2 @@
+# shell scripts run on the KV260 (Linux): keep LF even with core.autocrlf
+*.sh text eol=lf

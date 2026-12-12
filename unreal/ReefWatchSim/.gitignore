@@ -1,0 +1,10 @@
+# Build / cache output
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+*.sln
+*.slnx
+.vs/
+# Assembled by tools/link_external.bat (junctions into CoralUnreal + local DLL copies). Never commit.
+Plugins/LCC4Unreal/

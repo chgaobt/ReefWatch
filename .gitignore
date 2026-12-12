@@ -1,0 +1,27 @@
+# Unreal build products and caches
+unreal/ReefWatchSim/Binaries/
+unreal/ReefWatchSim/Intermediate/
+unreal/ReefWatchSim/Saved/
+unreal/ReefWatchSim/DerivedDataCache/
+unreal/ReefWatchSim/*.sln
+unreal/ReefWatchSim/*.slnx
+unreal/ReefWatchSim/.vs/
+# junctions to external data/plugins (recreate with tools\link_external.bat)
+unreal/ReefWatchSim/Plugins/LCC4Unreal
+data/splats/
+# python / run outputs
+__pycache__/
+*.pyc
+out/
+logs/
+# compiled DPU models (24 MB each; copy from CoralUnreal artifacts_quant/vitis/compiled_*/)
+board/models/*.xmodel
+# checkpoint video clips (564 MB of mp4; source of truth listed in data/checkpoint_clips/README.md)
+data/checkpoint_clips/videos/
+data/checkpoint_clips/halves/
+data/checkpoint_clips/frames/
+
+# all demo/test video (1.3 GB) stays on disk, out of git
+*.mp4
+*.mov
+*.avi

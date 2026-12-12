@@ -1,0 +1,544 @@
+{
+ "about": "Checkpoint videos for the ReefWatch survey (tools/prepare_checkpoint_clips.py; see data/checkpoint_clips/README.md). Frame i of a clip is frames_dir/<frame_pattern % (first_frame + i)>; played at fps.",
+ "long_side_px": 640,
+ "default_playlist": [
+  "k15_kenya",
+  "k15_red_sea",
+  "k15_chagos",
+  "k15_norfolk",
+  "k15_la_paz",
+  "k_ken_2f",
+  "k_ken_3f",
+  "k_ken_3f_min",
+  "k_red_3f"
+ ],
+ "clips": [
+  {
+   "name": "k15_kenya",
+   "video": "videos/k15_kenya.mp4",
+   "frames_dir": "frames/k15_kenya",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 361,
+   "duration_s": 15.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Kenya",
+   "generator": "Kling 4.0",
+   "verdict": "joined",
+   "note": "",
+   "join": {
+    "frame": 192,
+    "t": 8.0,
+    "flicker_at_join": 0.011,
+    "flicker_rank": 0.011,
+    "speed_before": 0.3,
+    "speed_after": 0.1,
+    "disp_at_join": 0.0
+   },
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4164913",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.998,
+     "gt": "gt/k15_kenya_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4164915",
+     "frame": 192,
+     "t": 8.0,
+     "status": "pinned",
+     "ncc": 0.993,
+     "gt": "gt/k15_kenya_f192.png"
+    },
+    {
+     "key": "c",
+     "image_id": "4164916",
+     "frame": 360,
+     "t": 15.0,
+     "status": "pinned",
+     "ncc": 0.997,
+     "gt": "gt/k15_kenya_f360.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k15_red_sea",
+   "video": "videos/k15_red_sea.mp4",
+   "frames_dir": "frames/k15_red_sea",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 361,
+   "duration_s": 15.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Red Sea",
+   "generator": "Kling 4.0",
+   "verdict": "joined",
+   "note": "",
+   "join": {
+    "frame": 192,
+    "t": 8.0,
+    "flicker_at_join": 0.051,
+    "flicker_rank": 0.478,
+    "speed_before": 1.1,
+    "speed_after": 0.9,
+    "disp_at_join": 0.3
+   },
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4595461",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.999,
+     "gt": "gt/k15_red_sea_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4595463",
+     "frame": 192,
+     "t": 8.0,
+     "status": "pinned",
+     "ncc": 0.995,
+     "gt": "gt/k15_red_sea_f192.png"
+    },
+    {
+     "key": "c",
+     "image_id": "4595465",
+     "frame": 360,
+     "t": 15.0,
+     "status": "pinned",
+     "ncc": 0.998,
+     "gt": "gt/k15_red_sea_f360.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k15_chagos",
+   "video": "videos/k15_chagos.mp4",
+   "frames_dir": "frames/k15_chagos",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 361,
+   "duration_s": 15.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Chagos",
+   "generator": "Kling 4.0",
+   "verdict": "joined",
+   "note": "",
+   "join": {
+    "frame": 192,
+    "t": 8.0,
+    "flicker_at_join": 0.116,
+    "flicker_rank": 0.65,
+    "speed_before": 0.4,
+    "speed_after": 2.0,
+    "disp_at_join": 1.5
+   },
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "5220510",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.997,
+     "gt": "gt/k15_chagos_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "5220525",
+     "frame": 192,
+     "t": 8.0,
+     "status": "pinned",
+     "ncc": 0.992,
+     "gt": "gt/k15_chagos_f192.png"
+    },
+    {
+     "key": "c",
+     "image_id": "5220533",
+     "frame": 360,
+     "t": 15.0,
+     "status": "pinned",
+     "ncc": 0.993,
+     "gt": "gt/k15_chagos_f360.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k15_norfolk",
+   "video": "videos/k15_norfolk.mp4",
+   "frames_dir": "frames/k15_norfolk",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 361,
+   "duration_s": 15.042,
+   "w": 640,
+   "h": 640,
+   "source_w": 1440,
+   "source_h": 1440,
+   "location": "Norfolk",
+   "generator": "Kling 4.0",
+   "verdict": "joined",
+   "note": "",
+   "join": {
+    "frame": 192,
+    "t": 8.0,
+    "flicker_at_join": 0.095,
+    "flicker_rank": 0.981,
+    "speed_before": 3.0,
+    "speed_after": 4.8,
+    "disp_at_join": 4.7
+   },
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "6382752",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.996,
+     "gt": "gt/k15_norfolk_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "6382753",
+     "frame": 192,
+     "t": 8.0,
+     "status": "pinned",
+     "ncc": 0.995,
+     "gt": "gt/k15_norfolk_f192.png"
+    },
+    {
+     "key": "c",
+     "image_id": "6382754",
+     "frame": 360,
+     "t": 15.0,
+     "status": "pinned",
+     "ncc": 0.994,
+     "gt": "gt/k15_norfolk_f360.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k15_la_paz",
+   "video": "videos/k15_la_paz.mp4",
+   "frames_dir": "frames/k15_la_paz",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 361,
+   "duration_s": 15.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "La Paz",
+   "generator": "Kling 4.0",
+   "verdict": "joined",
+   "note": "",
+   "join": {
+    "frame": 192,
+    "t": 8.0,
+    "flicker_at_join": 0.025,
+    "flicker_rank": 0.669,
+    "speed_before": 5.5,
+    "speed_after": 5.4,
+    "disp_at_join": 5.5
+   },
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4944847",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.997,
+     "gt": "gt/k15_la_paz_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4944849",
+     "frame": 192,
+     "t": 8.0,
+     "status": "pinned",
+     "ncc": 0.994,
+     "gt": "gt/k15_la_paz_f192.png"
+    },
+    {
+     "key": "c",
+     "image_id": "4944850",
+     "frame": 360,
+     "t": 15.0,
+     "status": "pinned",
+     "ncc": 0.998,
+     "gt": "gt/k15_la_paz_f360.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k_ken_2f",
+   "video": "videos/k_ken_2f.mp4",
+   "frames_dir": "frames/k_ken_2f",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 241,
+   "duration_s": 10.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Kenya",
+   "generator": "Kling 4.0",
+   "verdict": "ok",
+   "note": "",
+   "join": null,
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4164905",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.998,
+     "gt": "gt/k_ken_2f_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4164907",
+     "frame": 120,
+     "t": 5.0,
+     "status": "not_requested",
+     "ncc": null
+    },
+    {
+     "key": "c",
+     "image_id": "4164909",
+     "frame": 240,
+     "t": 10.0,
+     "status": "pinned",
+     "ncc": 0.997,
+     "gt": "gt/k_ken_2f_f240.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k_ken_3f",
+   "video": "videos/k_ken_3f.mp4",
+   "frames_dir": "frames/k_ken_3f",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 241,
+   "duration_s": 10.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Kenya",
+   "generator": "Kling 4.0",
+   "verdict": "partial",
+   "note": "The bleached colony from the middle photo appears around 4-5 s, but on a different background. Best match to the photo anywhere between 2.5 and 7.5 s is NCC 0.50.",
+   "join": null,
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4164905",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.999,
+     "gt": "gt/k_ken_3f_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4164907",
+     "frame": 120,
+     "t": 5.0,
+     "status": "unmatched",
+     "ncc": null
+    },
+    {
+     "key": "c",
+     "image_id": "4164909",
+     "frame": 240,
+     "t": 10.0,
+     "status": "pinned",
+     "ncc": 0.996,
+     "gt": "gt/k_ken_3f_f240.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k_ken_3f_min",
+   "video": "videos/k_ken_3f_min.mp4",
+   "frames_dir": "frames/k_ken_3f_min",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 241,
+   "duration_s": 10.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Kenya",
+   "generator": "Kling 4.0",
+   "verdict": "partial",
+   "note": "The middle colony is not reproduced; generic bleached corals instead (best match NCC 0.46).",
+   "join": null,
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4164905",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.999,
+     "gt": "gt/k_ken_3f_min_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4164907",
+     "frame": 120,
+     "t": 5.0,
+     "status": "unmatched",
+     "ncc": null
+    },
+    {
+     "key": "c",
+     "image_id": "4164909",
+     "frame": 240,
+     "t": 10.0,
+     "status": "pinned",
+     "ncc": 0.996,
+     "gt": "gt/k_ken_3f_min_f240.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "k_red_3f",
+   "video": "videos/k_red_3f.mp4",
+   "frames_dir": "frames/k_red_3f",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 241,
+   "duration_s": 10.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1660,
+   "source_h": 1244,
+   "location": "Red Sea",
+   "generator": "Kling 4.0",
+   "verdict": "best",
+   "note": "",
+   "join": null,
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4595456",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.998,
+     "gt": "gt/k_red_3f_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4595458",
+     "frame": 113,
+     "t": 4.71,
+     "status": "pinned",
+     "ncc": 0.992,
+     "gt": "gt/k_red_3f_f113.png"
+    },
+    {
+     "key": "c",
+     "image_id": "4595460",
+     "frame": 240,
+     "t": 10.0,
+     "status": "pinned",
+     "ncc": 0.997,
+     "gt": "gt/k_red_3f_f240.png"
+    }
+   ],
+   "in_default_playlist": true
+  },
+  {
+   "name": "s_ken_3f",
+   "video": "videos/s_ken_3f.mp4",
+   "frames_dir": "frames/s_ken_3f",
+   "frame_pattern": "%04d.jpg",
+   "first_frame": 1,
+   "fps": 24.0,
+   "frames": 241,
+   "duration_s": 10.042,
+   "w": 640,
+   "h": 480,
+   "source_w": 1112,
+   "source_h": 834,
+   "location": "Kenya",
+   "generator": "Seedance 2.5",
+   "verdict": "fail",
+   "note": "Seedance 2.5: keyframe order wrong (the middle photo lands on the last frame, the end photo never appears)",
+   "join": null,
+   "pinned_photos": [
+    {
+     "key": "a",
+     "image_id": "4164905",
+     "frame": 0,
+     "t": 0.0,
+     "status": "pinned",
+     "ncc": 0.973,
+     "gt": "gt/s_ken_3f_f0.png"
+    },
+    {
+     "key": "b",
+     "image_id": "4164907",
+     "frame": 240,
+     "t": 10.0,
+     "status": "pinned",
+     "ncc": 0.967,
+     "gt": "gt/s_ken_3f_f240.png"
+    },
+    {
+     "key": "c",
+     "image_id": "4164909",
+     "frame": 240,
+     "t": 10.0,
+     "status": "unmatched",
+     "ncc": null
+    }
+   ],
+   "in_default_playlist": false
+  }
+ ],
+ "gt_about": "pinned_photos[].gt: the pinned Baseline photo's 7-class test labels in this clip's frame coordinates (w x h), 8-bit PNG of native class ids (0 BLEACHED, 1 DEAD, 2 ALIVE, 3 ROCK, 4 OCEAN, 5 SAND, 6 OTHER), 255 = ignore (outside the photo or unlabelled). Evaluation only (tools/prepare_checkpoint_gt.py)."
+}

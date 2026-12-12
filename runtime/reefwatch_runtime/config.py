@@ -30,5 +30,6 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5556
 #: ULiveSegComponent captures 640x360 by default. Every shape the client may send must be
 #: pre-warmed: the first forward at an unseen shape can take seconds, past the client's 2 s
-#: OFFLINE timeout.
-DEFAULT_WARMUP = "640x360"
+#: OFFLINE timeout. 640x480 / 640x640 are the checkpoint-video clips (data/checkpoint_clips),
+#: which Unreal sends at their own aspect, without a pose, during a survey checkpoint.
+DEFAULT_WARMUP = "640x360,640x480,640x640"

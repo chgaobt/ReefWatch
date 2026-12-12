@@ -346,6 +346,13 @@ board, with these board-specific points (`board/reefwatch_board/reply.py`):
   the capture size, so a server may return a different resolution; this server always echoes
   the request size.
 * `frame_id` is not checked against the request; it is logged and shown.
+* **Checkpoint-video frames** (`docs/ARCHITECTURE.md`, "Video checkpoints"): during a survey
+  checkpoint the client sends clip frames on the same connection at the clip's own size (640x480,
+  640x640), with `POSE_VALID` clear, no `WANT_MINIMAP`, `WATER_LOOK` 0 and never `RESET_MAP`, and
+  then goes back to 640x360 camera frames. A server answers them like any request and folds
+  nothing (no pose). Frame ids keep increasing across the switch. A clip frame that is a labelled
+  test photo always carries `WANT_NATIVE_CLASSES` (the client scores its mask in 7 classes) and is
+  followed by no other request until its response arrives or 1.5 s pass.
 
 ## Malformed requests
 
