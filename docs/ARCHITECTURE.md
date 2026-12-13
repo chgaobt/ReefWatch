@@ -346,5 +346,5 @@ Measured numbers and the diagnosis: `docs/PORT_LOG.md`, section "Performance and
 | plugin | why |
 |---|---|
 | LCC4Unreal 3.3.1 (XGRIDS, prebuilt) | Renders the splats. `Plugins/LCC4Unreal` is assembled by `link_external.bat`: Content, Resources, Shaders, Source and Intermediate are junctions into CoralUnreal; the `.uplugin`, two DLLs and `UnrealEditor.modules` are local copies (14 MB); the PDBs are hard links. |
-| PythonScriptPlugin | headless checks/tools (`tools/check_unreal.py`, `tools/port/*`), remote execution on 127.0.0.1 |
+| PythonScriptPlugin | headless checks/tools (`tools/check_unreal.py`), remote execution on 127.0.0.1 |
 | ModelContextProtocol, EditorToolset, ConfigSettingsToolset | Not used by the code. Kept for editor automation (MCP server on :8000, as in the old project). |

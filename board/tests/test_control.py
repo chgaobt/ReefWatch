@@ -437,6 +437,7 @@ class TestControlLoop(unittest.TestCase):
         self.assertEqual(clamp(Pulses(1300, 1500, 1500), lim), Pulses(1300, 1500, 1500))
         self.assertEqual(clamp(Pulses(0, 0, 0), lim), Pulses(0, 0, 0))                   # no pulse stays
 
+    @unittest.skipUnless(HAVE_MAV, "pymavlink not installed (build() opens the MAVLink link)")
     def test_motor_cap_and_neutral_checks_from_the_command_line(self):
         args = make_parser().parse_args(["--out", tempfile.mkdtemp(prefix="rw_ctl_"), "--quiet"])
         self.assertEqual((args.motor_neutral_us, args.motor_min_us, args.motor_max_us), (1000, 1000, 1600))

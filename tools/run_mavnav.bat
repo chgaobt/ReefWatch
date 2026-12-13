@@ -1,5 +1,5 @@
 @echo off
-rem The board's MAVLink control process (reefwatch_control, ReefWatch repo board/docs/CONTROL.md)
+rem The board's MAVLink control process (reefwatch_control, board/docs/CONTROL.md)
 rem flies the AUV. Start it first (on the KV260, or on this PC for a test), then:
 rem
 rem   tools\run_mavnav.bat                                   board on this PC (127.0.0.1:14550), cheat

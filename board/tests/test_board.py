@@ -33,8 +33,9 @@ from reefwatch_runtime import config, protocol as P  # noqa: E402
 from reefwatch_runtime.healthmap import png as PNG  # noqa: E402
 import stream_frames  # noqa: E402
 
-DEPLOY = (r"C:\Users\nicho\Projects\CoralUnreal\artifacts_quant\vitis\qr_m7c_e2allcs_s0"
-          r"\deploy_check_data_int\CoralSegDPU")
+#: vai_q deploy-check dump of the milestone model (PC only; the test skips without it).
+#: Set REEFWATCH_DEPLOY_CHECK to its CoralSegDPU folder to run it.
+DEPLOY = os.environ.get("REEFWATCH_DEPLOY_CHECK", "")
 
 
 #: deadline for every condition wait; the A53 is several times slower than a PC

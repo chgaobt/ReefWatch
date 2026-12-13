@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -159,8 +160,8 @@ def pinned_entries(manifest):
 def coral_root():
     for line in (ROOT / "tools" / "paths.env").read_text(encoding="utf-8").splitlines():
         if line.startswith("CORALUNREAL="):
-            return Path(line.split("=", 1)[1].strip())
-    return Path(r"C:\Users\nicho\Projects\CoralUnreal")
+            return Path(os.path.expandvars(line.split("=", 1)[1].strip()))  # %USERPROFILE% etc.
+    raise SystemExit("set CORALUNREAL in tools/paths.env")
 
 
 def import_scoring():

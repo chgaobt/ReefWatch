@@ -25,7 +25,8 @@ setlocal EnableExtensions
 set "ROOT=%~dp0.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 if "%UE_ROOT%"=="" set "UE_ROOT=C:\Program Files\Epic Games\UE_5.8"
-if not defined REEFWATCH_R18_CKPT set "REEFWATCH_R18_CKPT=C:\Users\nicho\Projects\CoralUnreal\artifacts_v2\models\seg_fpn_resnet18_v2data_v1_s0.pt"
+rem machine-specific paths (python, venv, checkpoints) come from tools\paths.env
+if exist "%~dp0load_paths.bat" call "%~dp0load_paths.bat"
 set "PROJ=%ROOT%\unreal\ReefWatchSim\ReefWatchSim.uproject"
 rem the start screen runs in the engine's empty Entry map, so the reef loads only on Start
 set "MENUMAP=/Engine/Maps/Entry?game=/Script/ReefWatchSim.ReefWatchMenuGameMode"

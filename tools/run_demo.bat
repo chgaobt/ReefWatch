@@ -20,7 +20,8 @@ rem ============================================================================
 setlocal EnableExtensions
 set "ROOT=%~dp0.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
-if not defined REEFWATCH_R18_CKPT set "REEFWATCH_R18_CKPT=C:\Users\nicho\Projects\CoralUnreal\artifacts_v2\models\seg_fpn_resnet18_v2data_v1_s0.pt"
+rem machine-specific paths (python, venv, checkpoints) come from tools\paths.env
+if exist "%~dp0load_paths.bat" call "%~dp0load_paths.bat"
 
 set "AUTO="
 set "SRVARGS="

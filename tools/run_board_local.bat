@@ -16,8 +16,8 @@ rem      python board\tools\viewer.py --host 127.0.0.1
 rem  Ctrl+C stops it; the health map is saved to board\out\board_<date>_<time>\ unless --out.
 rem =====================================================================================
 setlocal
-if not defined REEFWATCH_PYTHON set "REEFWATCH_PYTHON=C:\Users\nicho\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\python.exe"
-if not defined REEFWATCH_SITE_PACKAGES set "REEFWATCH_SITE_PACKAGES=C:\Users\nicho\Projects\CoralCapstone\.venv\Lib\site-packages"
+rem machine-specific paths (python, venv, checkpoints) come from tools\paths.env
+if exist "%~dp0load_paths.bat" call "%~dp0load_paths.bat"
 set "ROOT=%~dp0.."
 for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 

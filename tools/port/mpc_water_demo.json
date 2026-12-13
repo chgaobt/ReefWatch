@@ -1,0 +1,67 @@
+{
+ "_what": "MPC_Water asset defaults for the ReefWatchSim demo look: the moderate water preset (Jerlov 3C, CoralUnreal scripts/capture/water_presets.json, presets.moderate) plus the four animation speeds the AUV demo used (CoralUnreal artifacts_auv/reports/LEVEL_PREP.md section 2). Applied by tools/port/apply_demo_water.py.",
+ "scalars": {
+  "WaterEnable": 1.0,
+  "Z0": 0.0,
+  "DMax": 40.0,
+  "AmbientScale": 1.0,
+  "BinfScale": 0.8,
+  "ExposureGain": 1.25,
+  "CausticStrength": 0.3,
+  "CausticScaleCm": 15.0,
+  "CausticSpeed": 0.75,
+  "CausticPhase": 0.0,
+  "CausticSharp": 5.0,
+  "DepthDilate": 1.0,
+  "WaveAmp": 0.1,
+  "WaveScaleCm": 45.0,
+  "WaterAnimSpeed": 2.5,
+  "SunGlitter": 2.5,
+  "SnowDensity": 0.3,
+  "SnowBrightness": 0.25,
+  "SnowSpeed": 3.0,
+  "DebugMode": 0.0
+ },
+ "vectors": {
+  "BetaD": [
+   0.343,
+   0.3198,
+   0.4875
+  ],
+  "BetaB": [
+   0.796,
+   0.742,
+   1.131
+  ],
+  "Binf": [
+   0.0658,
+   0.20226,
+   0.17119
+  ],
+  "Ambient": [
+   0.5,
+   1.0,
+   0.877
+  ],
+  "WBGain": [
+   1.241,
+   1.0,
+   0.938
+  ],
+  "SkyColor": [
+   9.12,
+   4.56,
+   5.2
+  ],
+  "DeepColor": [
+   0.2736,
+   0.1368,
+   0.156
+  ],
+  "SunDirWS": [
+   -0.574,
+   0.0,
+   0.819
+  ]
+ }
+}

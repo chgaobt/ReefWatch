@@ -1,0 +1,159 @@
+{
+ "fit": {
+  "theta": {
+   "z_m": 5.564169042119542,
+   "s": 0.989415561290188,
+   "BinfScale": 0.9213517240356484,
+   "WB_R": 3.681862177177815,
+   "WB_B": 1.1360669720325802,
+   "ExposureGain": 0.5559468393174184
+  },
+  "targets": {
+   "water_RG": 0.2827365221346307,
+   "water_BG": 2.2547250774434504,
+   "kappa": 0.9990746925592735,
+   "reef_RG": 0.8370591944165684,
+   "reef_BG": 0.9943802405286727,
+   "reef_L": 42.12440602229192,
+   "rms": 0.16917803991773278,
+   "L": 41.64150143695137,
+   "span": 176.22404531702648,
+   "reef_rms": 0.16687694063653116
+  },
+  "model_prediction": {
+   "water_RG": 0.27363564286451175,
+   "water_BG": 1.777106781402257,
+   "kappa": 1.7178632777967884,
+   "reef_RG": 0.9023615717887878,
+   "reef_BG": 1.229116439819336,
+   "reef_L": 42.10371398925781,
+   "rms": 0.1699535846710205,
+   "L": 42.10371398925781,
+   "span": 152.34800720214844,
+   "reef_rms": 0.16993483901023865,
+   "n_water": 7,
+   "all_poses": {
+    "water_RG": 0.27363564286451175,
+    "water_BG": 1.777106781402257,
+    "kappa": 1.7178632777967884,
+    "reef_RG": 0.6330059170722961,
+    "reef_BG": 1.3385984897613525,
+    "reef_L": 42.01896667480469,
+    "rms": 0.10316592454910278,
+    "L": 43.80634689331055,
+    "span": 134.0980759429932,
+    "reef_rms": 0.13265199959278107,
+    "n_water": 7
+   }
+  },
+  "method": "tools/water/fit_training.py (offline on probe captures; docs/WATER_LOOK.md)"
+ },
+ "preset": {
+  "menu_label": "Training-matched",
+  "menu_detail": "Fitted so the model camera's colour statistics match the photos the model was trained on (blue oceanic water, Jerlov IB-II base).",
+  "jerlov": "IB-II",
+  "source": "fit to the training-image statistics (tools/water/fit_training.py); physics base = CoralUnreal presets.clear",
+  "labels": {
+   "BetaB": "physical (IB-II literature, unchanged)",
+   "BetaD": "s*c: c physical (IB-II), s = 0.989 empirical (rms contrast)",
+   "Ambient/AmbientScale": "physical: E(z)/E_G(z) with K_d (IB-II) at fitted reef depth z = 5.56 m",
+   "Binf": "physical chromaticity: IB-II B_inf(5 m) x E(z)/E(5 m)",
+   "BinfScale": "empirical (veil magnitude, matches kappa)",
+   "WBGain": "camera, empirical (AWB emulation; far-field water chromaticity)",
+   "ExposureGain": "camera, empirical (AE emulation; reef L*)",
+   "SkyColor/DeepColor": "derived: L_sky = 4.56 scene units / (Ambient*AmbientScale), as PHASE4_5",
+   "caustics/snow/glitter": "unchanged from clear"
+  },
+  "ppv_enabled": true,
+  "actors_visible": {
+   "OceanSurface": true,
+   "MarineSnow": true,
+   "UnderwaterFog": true
+  },
+  "mpc_scalars": {
+   "WaterEnable": 1.0,
+   "Z0": 0.0,
+   "DMax": 40.0,
+   "AmbientScale": 2.01161,
+   "BinfScale": 0.92135,
+   "ExposureGain": 0.55595,
+   "CausticStrength": 0.45,
+   "CausticScaleCm": 12.0,
+   "CausticSpeed": 0.75,
+   "CausticPhase": 0.0,
+   "CausticSharp": 5.0,
+   "DepthDilate": 1.0,
+   "WaveAmp": 0.1,
+   "WaveScaleCm": 45.0,
+   "WaterAnimSpeed": 2.5,
+   "SunGlitter": 3.0,
+   "SnowDensity": 0.1,
+   "SnowBrightness": 0.25,
+   "SnowSpeed": 3.0,
+   "DebugMode": 0.0
+  },
+  "mpc_vectors": {
+   "BetaD": [
+    0.59662,
+    0.25626,
+    0.30276
+   ],
+   "BetaB": [
+    0.392,
+    0.168,
+    0.199
+   ],
+   "Binf": [
+    0.04149,
+    0.33283,
+    0.45354
+   ],
+   "Ambient": [
+    0.40375,
+    1.0,
+    1.12395
+   ],
+   "WBGain": [
+    3.68186,
+    1.0,
+    1.13607
+   ],
+   "SkyColor": [
+    5.61446,
+    2.26684,
+    2.01685
+   ],
+   "DeepColor": [
+    0.16843,
+    0.06801,
+    0.06051
+   ],
+   "SunDirWS": [
+    -0.574,
+    0.0,
+    0.819
+   ]
+  },
+  "fog": {
+   "fog_density": 0.06,
+   "fog_height_falloff": 0.02,
+   "fog_max_opacity": 0.85,
+   "inscattering": [
+    0.047,
+    0.344,
+    0.463
+   ],
+   "directional_inscattering": [
+    0.15,
+    0.45,
+    0.55
+   ],
+   "volumetric_albedo": [
+    30,
+    120,
+    150
+   ],
+   "volumetric_extinction_scale": 0.4
+  }
+ }
+}

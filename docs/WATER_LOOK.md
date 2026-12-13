@@ -208,8 +208,8 @@ This is one short run per look with no ground truth, so it says nothing about ac
 ## 6. Reproduce
 
 ```
-set PY=C:\Users\nicho\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\python.exe
-set PYTHONPATH=C:\Users\nicho\Projects\CoralCapstone\.venv\Lib\site-packages
+set PY=%REEFWATCH_PYTHON%
+set PYTHONPATH=%REEFWATCH_SITE_PACKAGES%
 %PY% tools\water\measure_training.py                       training statistics -> out\water_fit\training_stats.json
 %PY% tools\water\make_probe_poses.py                       the probe poses (from the DEM and the survey route)
 UnrealEditor.exe <uproject> /Game/Maps/LVL_ReefWatch_AUV -game -nomenu ^

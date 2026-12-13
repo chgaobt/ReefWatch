@@ -35,8 +35,8 @@ Python runs on the signed uv interpreter with the CoralCapstone venv's site-pack
 `PYTHONPATH` (Smart App Control blocks venv launchers); `start_server.bat` sets that up. By hand:
 
 ```bat
-set PYTHONPATH=<ReefWatchSim>\runtime;C:\Users\nicho\Projects\CoralCapstone\.venv\Lib\site-packages
-C:\Users\nicho\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\python.exe -m reefwatch_runtime --help
+set PYTHONPATH=<repo>\runtime;%REEFWATCH_SITE_PACKAGES%
+%REEFWATCH_PYTHON% -m reefwatch_runtime --help
 ```
 
 Needs: torch, timm, numpy, Pillow (opencv optional, for JPEG input). `protocol.py` and `healthmap/` need
@@ -73,7 +73,7 @@ Numbers are in `docs/PORT_LOG.md` (perf section). The lighter 4-class ResNet-18 
 demo holds 10 Hz for the whole survey and is the smooth-demo option:
 
 ```bat
-tools\start_server.bat --ckpt C:\Users\nicho\Projects\CoralUnreal\artifacts_v2\models\seg_fpn_resnet18_v2data_v1_s0.pt --pad-multiple 32
+tools\start_server.bat --ckpt %REEFWATCH_R18_CKPT% --pad-multiple 32
 tools\run_demo.bat r18                :: the same, via the one-command demo
 ```
 

@@ -15,8 +15,8 @@ rem  Override the interpreter / packages with REEFWATCH_PYTHON / REEFWATCH_SITE_
 rem  Wait for "READY on 127.0.0.1:5556", then start the simulator. Ctrl+C stops the server.
 rem =====================================================================================
 setlocal
-if not defined REEFWATCH_PYTHON set "REEFWATCH_PYTHON=C:\Users\nicho\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\python.exe"
-if not defined REEFWATCH_SITE_PACKAGES set "REEFWATCH_SITE_PACKAGES=C:\Users\nicho\Projects\CoralCapstone\.venv\Lib\site-packages"
+rem machine-specific paths (python, venv, checkpoints) come from tools\paths.env
+if exist "%~dp0load_paths.bat" call "%~dp0load_paths.bat"
 set "RUNTIME=%~dp0..\runtime"
 
 if not exist "%REEFWATCH_PYTHON%" (
